@@ -1,0 +1,1561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>COD: TACTICAL MAZE MISSION</title>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #0a0e14;
+            --panel-bg: #111722;
+            --border-color: #233044;
+            --accent-green: #10b981;
+            --accent-green-glow: rgba(16, 185, 129, 0.45);
+            --accent-cyan: #38bdf8;
+            --accent-red: #ef4444;
+            --accent-amber: #f59e0b;
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-family: 'Chakra Petch', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            background-image: 
+                radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.08) 0%, transparent 60%),
+                linear-gradient(rgba(16, 185, 129, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(16, 185, 129, 0.03) 1px, transparent 1px);
+            background-size: 100% 100%, 32px 32px, 32px 32px;
+        }
+
+        #game-wrapper {
+            width: 100%;
+            max-width: 960px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        /* Tactical Top HUD */
+        #hud {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 10px 16px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+            gap: 12px;
+        }
+
+        .hud-group {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .hud-item {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .hud-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.68rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--text-muted);
+        }
+
+        .hud-value {
+            font-size: 1.15rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            color: var(--text-main);
+        }
+
+        #hud-level { color: var(--accent-cyan); }
+        #hud-enemies { color: var(--accent-red); }
+        #hud-score { color: var(--accent-amber); }
+
+        /* Health Bar */
+        .health-segments {
+            display: flex;
+            gap: 5px;
+            margin-top: 3px;
+        }
+
+        .hp-seg {
+            width: 24px;
+            height: 10px;
+            border-radius: 3px;
+            background: #1e293b;
+            border: 1px solid #334155;
+            transition: all 0.2s ease;
+        }
+
+        .hp-seg.active {
+            background: var(--accent-green);
+            border-color: #34d399;
+            box-shadow: 0 0 8px var(--accent-green-glow);
+        }
+
+        .hp-seg.low {
+            background: var(--accent-red);
+            border-color: #f87171;
+            box-shadow: 0 0 8px rgba(239, 68, 68, 0.5);
+        }
+
+        /* Mission Objective Banner */
+        #objective-banner {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            padding: 6px 12px;
+            border-radius: 6px;
+            background: rgba(239, 68, 68, 0.12);
+            border: 1px solid rgba(239, 68, 68, 0.35);
+            color: #fca5a5;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s ease;
+        }
+
+        #objective-banner.unlocked {
+            background: rgba(16, 185, 129, 0.15);
+            border-color: rgba(16, 185, 129, 0.5);
+            color: #6ee7b7;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: currentColor;
+            animation: pulse 1.2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(0.8); }
+        }
+
+        /* Audio Toggle Button */
+        .icon-btn {
+            background: #1e293b;
+            color: var(--text-main);
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 8px 12px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.15s ease;
+        }
+
+        .icon-btn:hover {
+            background: #273549;
+            border-color: var(--accent-cyan);
+        }
+
+        /* Canvas Container */
+        #canvas-container {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16 / 10;
+            background: #0d131c;
+            border: 2px solid var(--border-color);
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7), inset 0 0 30px rgba(0, 0, 0, 0.6);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+
+        /* Overlays (Start, Level Clear, Victory, Game Over) */
+        .overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(8, 12, 18, 0.88);
+            backdrop-filter: blur(6px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 24px;
+            z-index: 10;
+            transition: opacity 0.25s ease;
+        }
+
+        .overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .badge {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            letter-spacing: 0.2em;
+            color: var(--accent-green);
+            background: rgba(16, 185, 129, 0.12);
+            border: 1px solid rgba(16, 185, 129, 0.35);
+            padding: 4px 12px;
+            border-radius: 999px;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+        }
+
+        .overlay h1 {
+            font-size: clamp(1.8rem, 4.5vw, 3rem);
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+            text-shadow: 0 0 24px rgba(56, 189, 248, 0.35);
+        }
+
+        .overlay p.subtitle {
+            color: var(--text-muted);
+            max-width: 520px;
+            font-size: 0.98rem;
+            line-height: 1.5;
+            margin-bottom: 22px;
+        }
+
+        .controls-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            max-width: 560px;
+            width: 100%;
+            margin-bottom: 26px;
+        }
+
+        .control-card {
+            background: rgba(30, 41, 59, 0.65);
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 10px;
+        }
+
+        .control-key {
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 700;
+            font-size: 0.85rem;
+            color: var(--accent-cyan);
+            margin-bottom: 4px;
+        }
+
+        .control-desc {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+        }
+
+        .primary-btn {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: #042f2e;
+            font-family: 'Chakra Petch', sans-serif;
+            font-weight: 700;
+            font-size: 1.1rem;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            border: none;
+            border-radius: 8px;
+            padding: 14px 36px;
+            cursor: pointer;
+            box-shadow: 0 0 24px var(--accent-green-glow);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .primary-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 32px rgba(16, 185, 129, 0.75);
+        }
+
+        .primary-btn:active {
+            transform: translateY(0);
+        }
+
+        .stats-summary {
+            display: flex;
+            gap: 24px;
+            margin-bottom: 24px;
+            background: rgba(17, 23, 34, 0.9);
+            border: 1px solid #334155;
+            padding: 12px 24px;
+            border-radius: 10px;
+        }
+
+        .stat-box span {
+            display: block;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72rem;
+            color: var(--text-muted);
+        }
+
+        .stat-box strong {
+            font-size: 1.4rem;
+            color: var(--accent-amber);
+        }
+
+        /* Mobile Touch Controls */
+        #mobile-controls {
+            display: none;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px 4px;
+            gap: 12px;
+        }
+
+        .dpad {
+            display: grid;
+            grid-template-columns: repeat(3, 46px);
+            grid-template-rows: repeat(2, 46px);
+            gap: 6px;
+        }
+
+        .touch-btn {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            color: white;
+            font-weight: bold;
+            font-size: 1.1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            touch-action: manipulation;
+        }
+
+        .touch-btn:active {
+            background: var(--accent-cyan);
+            color: #0f172a;
+        }
+
+        @media (max-width: 720px) {
+            .controls-grid {
+                grid-template-columns: 1fr;
+                gap: 8px;
+            }
+            #mobile-controls {
+                display: flex;
+            }
+            #hud {
+                padding: 8px 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+    <!-- Top Tactical HUD -->
+    <div id="hud">
+        <div class="hud-group">
+            <div class="hud-item">
+                <span class="hud-label">Sector</span>
+                <span class="hud-value" id="hud-level">01 / 03</span>
+            </div>
+            <div class="hud-item">
+                <span class="hud-label">Armor / HP</span>
+                <div class="health-segments" id="hp-bar">
+                    <div class="hp-seg active"></div>
+                    <div class="hp-seg active"></div>
+                    <div class="hp-seg active"></div>
+                    <div class="hp-seg active"></div>
+                    <div class="hp-seg active"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="objective-banner">
+            <span class="status-dot"></span>
+            <span id="objective-text">HOSTILES ACTIVE: CLEAR SECTOR TO UNLOCK EXTRACTION</span>
+        </div>
+
+        <div class="hud-group">
+            <div class="hud-item">
+                <span class="hud-label">Hostiles</span>
+                <span class="hud-value" id="hud-enemies">0</span>
+            </div>
+            <div class="hud-item">
+                <span class="hud-label">Score</span>
+                <span class="hud-value" id="hud-score">0000</span>
+            </div>
+            <button class="icon-btn" id="mute-btn" title="Toggle Sound">
+                <span id="mute-icon">🔊</span>
+                <span id="mute-label">SFX ON</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Game Viewport -->
+    <div id="canvas-container">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Start Overlay -->
+        <div class="overlay" id="start-overlay">
+            <div class="badge">Stanford Code in Place Showcase</div>
+            <h1>COD: Tactical Maze Mission</h1>
+            <p class="subtitle">
+                Infiltrate hostile corridors, neutralize patrolling enemy operatives, collect field medkits & supply crates, and reach the green extraction zone.
+            </p>
+            <div class="controls-grid">
+                <div class="control-card">
+                    <div class="control-key">W A S D / ARROWS</div>
+                    <div class="control-desc">Tactical Movement</div>
+                </div>
+                <div class="control-card">
+                    <div class="control-key">MOUSE + CLICK</div>
+                    <div class="control-desc">360° Laser Aim & Fire</div>
+                </div>
+                <div class="control-card">
+                    <div class="control-key">OBJECTIVE</div>
+                    <div class="control-desc">Clear Hostiles → Reach Base</div>
+                </div>
+            </div>
+            <button class="primary-btn" id="start-btn">DEPLOY MISSION</button>
+        </div>
+
+        <!-- Level Transition Overlay -->
+        <div class="overlay hidden" id="level-overlay">
+            <div class="badge">Sector Cleared</div>
+            <h1 id="level-title">SECTOR 01 COMPLETE</h1>
+            <p class="subtitle">Extraction successful. Advancing to next tactical zone...</p>
+        </div>
+
+        <!-- End Game Overlay (Victory or Game Over) -->
+        <div class="overlay hidden" id="end-overlay">
+            <div class="badge" id="end-badge">Mission Status</div>
+            <h1 id="end-title">MISSION ACCOMPLISHED</h1>
+            <p class="subtitle" id="end-subtitle">All hostile sectors have been neutralized.</p>
+            <div class="stats-summary">
+                <div class="stat-box">
+                    <span>FINAL SCORE</span>
+                    <strong id="final-score">0</strong>
+                </div>
+                <div class="stat-box">
+                    <span>HOSTILES ELIMINATED</span>
+                    <strong id="final-kills">0</strong>
+                </div>
+            </div>
+            <button class="primary-btn" id="restart-btn">PLAY AGAIN</button>
+        </div>
+    </div>
+
+    <!-- Mobile Touch D-Pad (Visible on touch/small screens) -->
+    <div id="mobile-controls">
+        <div class="dpad">
+            <div></div>
+            <button class="touch-btn" data-key="w">▲</button>
+            <div></div>
+            <button class="touch-btn" data-key="a">◀</button>
+            <button class="touch-btn" data-key="s">▼</button>
+            <button class="touch-btn" data-key="d">▶</button>
+        </div>
+        <div style="font-size: 0.78rem; color: var(--text-muted); text-align: right;">
+            Tap anywhere on map to aim &amp; shoot
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * COD: TACTICAL MAZE MISSION
+ * Complete 2D Top-Down Tactical Shooter in Single-File HTML5 Canvas + Web Audio API
+ */
+
+// ==========================================
+// 1. WEB AUDIO SYNTHESIZER (No external URLs)
+// ==========================================
+class SoundEngine {
+    constructor() {
+        this.ctx = null;
+        this.muted = false;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+    }
+
+    playShoot(isEnemy = false) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = isEnemy ? 'sawtooth' : 'triangle';
+        const startFreq = isEnemy ? 320 : 680;
+        const endFreq = isEnemy ? 75 : 110;
+
+        osc.frequency.setValueAtTime(startFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(endFreq, now + 0.11);
+
+        gain.gain.setValueAtTime(isEnemy ? 0.14 : 0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.12);
+    }
+
+    playHit() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(180, now);
+        osc.frequency.exponentialRampToValueAtTime(60, now + 0.08);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.09);
+    }
+
+    playExplosion() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        // White noise burst for explosion
+        const bufferSize = this.ctx.sampleRate * 0.28;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+            data[i] = Math.random() * 2 - 1;
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(900, now);
+        filter.frequency.exponentialRampToValueAtTime(90, now + 0.28);
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.32, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start(now);
+    }
+
+    playPickup(isCrate = false) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        const f1 = isCrate ? 520 : 440;
+        const f2 = isCrate ? 880 : 660;
+        osc.frequency.setValueAtTime(f1, now);
+        osc.frequency.setValueAtTime(f2, now + 0.08);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.21);
+    }
+
+    playVictory() {
+        if (this.muted || !this.ctx) return;
+        const notes = [523.25, 659.25, 783.99, 1046.50];
+        notes.forEach((freq, idx) => {
+            const now = this.ctx.currentTime + idx * 0.11;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(0.2, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.3);
+        });
+    }
+
+    playGameOver() {
+        if (this.muted || !this.ctx) return;
+        const notes = [330, 293.66, 261.63, 196];
+        notes.forEach((freq, idx) => {
+            const now = this.ctx.currentTime + idx * 0.16;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(0.16, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.32);
+        });
+    }
+}
+
+const sfx = new SoundEngine();
+
+// ==========================================
+// 2. LEVEL DEFINITIONS (16 cols x 10 rows)
+// # = Wall, . = Floor, P = Player, E = Enemy,
+// H = Medkit (+HP), C = Supply Crate (+Pts), B = Extraction Base
+// ==========================================
+const LEVELS = [
+    [
+        "################",
+        "#P....#........#",
+        "#.###.#.######.#",
+        "#.#...#...C..#.#",
+        "#.#.#####.##.#.#",
+        "#.....E...#....#",
+        "###.#####.#.##.#",
+        "#H..#.....#..E.#",
+        "#...#.###.###.B#",
+        "################"
+    ],
+    [
+        "################",
+        "#P..#.....E....#",
+        "#.#.#.########.#",
+        "#.#...#...H..#.#",
+        "#.#####.####.#.#",
+        "#...E...#..C.#.#",
+        "###.###.#.####.#",
+        "#C..#...#......#",
+        "#.###.#####.E.B#",
+        "################"
+    ],
+    [
+        "################",
+        "#P..#....E...#C#",
+        "#.#.#.######.#.#",
+        "#.#...#..H...#.#",
+        "#.###.#.####.#.#",
+        "#..E..#....#...#",
+        "#.###.####.###.#",
+        "#...#..E...#H..#",
+        "#C..#.####...EB#",
+        "################"
+    ]
+];
+
+// ==========================================
+// 3. GAME STATE & CONFIGURATION
+// ==========================================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// Logical resolution (scales smoothly via CSS)
+const COLS = 16;
+const ROWS = 10;
+const TILE = 60;
+canvas.width = COLS * TILE;   // 960
+canvas.height = ROWS * TILE;  // 600
+
+const gameState = {
+    status: 'START', // START, PLAYING, TRANSITION, END
+    levelIndex: 0,
+    score: 0,
+    kills: 0,
+    maxHp: 5,
+    hp: 5,
+    walls: [],
+    enemies: [],
+    bullets: [],
+    pickups: [],
+    particles: [],
+    muzzleFlashes: [],
+    base: null,
+    player: {
+        x: 90,
+        y: 90,
+        radius: 16,
+        speed: 240,
+        angle: 0,
+        fireCooldown: 0,
+        invulnTimer: 0
+    },
+    keys: {},
+    mouse: { x: canvas.width / 2, y: canvas.height / 2, down: false },
+    screenShake: 0,
+    time: 0
+};
+
+// ==========================================
+// 4. LEVEL PARSING & ENTITY SETUP
+// ==========================================
+function loadLevel(index) {
+    const map = LEVELS[index];
+    gameState.levelIndex = index;
+    gameState.walls = [];
+    gameState.enemies = [];
+    gameState.bullets = [];
+    gameState.pickups = [];
+    gameState.particles = [];
+    gameState.muzzleFlashes = [];
+    gameState.base = null;
+
+    for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+            const cell = map[r][c];
+            const x = c * TILE;
+            const y = r * TILE;
+            const cx = x + TILE / 2;
+            const cy = y + TILE / 2;
+
+            if (cell === '#') {
+                gameState.walls.push({ x, y, w: TILE, h: TILE });
+            } else if (cell === 'P') {
+                gameState.player.x = cx;
+                gameState.player.y = cy;
+                gameState.player.angle = 0;
+                gameState.player.invulnTimer = 1.0;
+            } else if (cell === 'E') {
+                gameState.enemies.push(createEnemy(cx, cy, index));
+            } else if (cell === 'H') {
+                gameState.pickups.push({ x: cx, y: cy, type: 'MEDKIT', radius: 13 });
+            } else if (cell === 'C') {
+                gameState.pickups.push({ x: cx, y: cy, type: 'CRATE', radius: 14 });
+            } else if (cell === 'B') {
+                gameState.base = { x: x + 6, y: y + 6, w: TILE - 12, h: TILE - 12, cx, cy };
+            }
+        }
+    }
+    updateHUD();
+}
+
+function createEnemy(x, y, levelIdx) {
+    // Choose initial patrol direction that isn't immediately blocked
+    const dirs = [
+        { dx: 1, dy: 0 },
+        { dx: -1, dy: 0 },
+        { dx: 0, dy: 1 },
+        { dx: 0, dy: -1 }
+    ];
+    const startDir = dirs[Math.floor(Math.random() * dirs.length)];
+    return {
+        x,
+        y,
+        radius: 16,
+        speed: 95 + levelIdx * 18,
+        dx: startDir.dx,
+        dy: startDir.dy,
+        angle: Math.atan2(startDir.dy, startDir.dx),
+        hp: 2 + Math.floor(levelIdx / 2),
+        maxHp: 2 + Math.floor(levelIdx / 2),
+        fireCooldown: 1.0 + Math.random() * 1.2,
+        aiTimer: 1.5 + Math.random() * 1.5,
+        hitFlash: 0
+    };
+}
+
+// ==========================================
+// 5. COLLISION & LINE-OF-SIGHT HELPERS
+// ==========================================
+function circleRectOverlap(cx, cy, radius, rect) {
+    const closestX = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
+    const closestY = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
+    const dx = cx - closestX;
+    const dy = cy - closestY;
+    return (dx * dx + dy * dy) < (radius * radius);
+}
+
+function hitsAnyWall(cx, cy, radius) {
+    for (let i = 0; i < gameState.walls.length; i++) {
+        if (circleRectOverlap(cx, cy, radius, gameState.walls[i])) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Sliding movement so player smoothly glides along wall edges
+function moveWithSlide(entity, moveX, moveY) {
+    if (!hitsAnyWall(entity.x + moveX, entity.y, entity.radius)) {
+        entity.x += moveX;
+    }
+    if (!hitsAnyWall(entity.x, entity.y + moveY, entity.radius)) {
+        entity.y += moveY;
+    }
+}
+
+// Raycast line-of-sight check between two points against walls
+function hasLineOfSight(x1, y1, x2, y2) {
+    const dist = Math.hypot(x2 - x1, y2 - y1);
+    const steps = Math.ceil(dist / 12);
+    for (let i = 1; i < steps; i++) {
+        const t = i / steps;
+        const px = x1 + (x2 - x1) * t;
+        const py = y1 + (y2 - y1) * t;
+        for (let w of gameState.walls) {
+            if (px >= w.x && px <= w.x + w.w && py >= w.y && py <= w.y + w.h) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+// ==========================================
+// 6. COMBAT & PARTICLE SYSTEMS
+// ==========================================
+function fireBullet(x, y, angle, isEnemy) {
+    const speed = isEnemy ? 390 : 680;
+    const muzzleDist = 20;
+    const bx = x + Math.cos(angle) * muzzleDist;
+    const by = y + Math.sin(angle) * muzzleDist;
+
+    gameState.bullets.push({
+        x: bx,
+        y: by,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        radius: isEnemy ? 4.5 : 4,
+        isEnemy,
+        trail: []
+    });
+
+    gameState.muzzleFlashes.push({
+        x: bx,
+        y: by,
+        angle,
+        life: 0.06,
+        isEnemy
+    });
+
+    sfx.playShoot(isEnemy);
+}
+
+function spawnParticles(x, y, color, count = 12, speedScale = 1) {
+    for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = (40 + Math.random() * 140) * speedScale;
+        gameState.particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            size: 2 + Math.random() * 3.5,
+            color,
+            life: 0.25 + Math.random() * 0.3,
+            maxLife: 0.55
+        });
+    }
+}
+
+// ==========================================
+// 7. MAIN UPDATE LOOP (Fixed-step friendly)
+// ==========================================
+function update(dt) {
+    gameState.time += dt;
+    if (gameState.screenShake > 0) {
+        gameState.screenShake = Math.max(0, gameState.screenShake - dt * 28);
+    }
+
+    // Update particles & flashes even during transitions
+    for (let i = gameState.particles.length - 1; i >= 0; i--) {
+        const p = gameState.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vx *= 0.92;
+        p.vy *= 0.92;
+        p.life -= dt;
+        if (p.life <= 0) gameState.particles.splice(i, 1);
+    }
+
+    for (let i = gameState.muzzleFlashes.length - 1; i >= 0; i--) {
+        gameState.muzzleFlashes[i].life -= dt;
+        if (gameState.muzzleFlashes[i].life <= 0) gameState.muzzleFlashes.splice(i, 1);
+    }
+
+    if (gameState.status !== 'PLAYING') return;
+
+    const p = gameState.player;
+    if (p.fireCooldown > 0) p.fireCooldown -= dt;
+    if (p.invulnTimer > 0) p.invulnTimer -= dt;
+
+    // 1. Player Movement (WASD or Arrow Keys)
+    let inputX = 0;
+    let inputY = 0;
+    if (gameState.keys['w'] || gameState.keys['arrowup']) inputY -= 1;
+    if (gameState.keys['s'] || gameState.keys['arrowdown']) inputY += 1;
+    if (gameState.keys['a'] || gameState.keys['arrowleft']) inputX -= 1;
+    if (gameState.keys['d'] || gameState.keys['arrowright']) inputX += 1;
+
+    if (inputX !== 0 || inputY !== 0) {
+        const len = Math.hypot(inputX, inputY);
+        inputX /= len;
+        inputY /= len;
+        moveWithSlide(p, inputX * p.speed * dt, inputY * p.speed * dt);
+    }
+
+    // 2. Player 360° Aim & Fire
+    p.angle = Math.atan2(gameState.mouse.y - p.y, gameState.mouse.x - p.x);
+    if (gameState.mouse.down && p.fireCooldown <= 0) {
+        fireBullet(p.x, p.y, p.angle, false);
+        p.fireCooldown = 0.2;
+    }
+
+    // 3. Collectibles (Medkits & Crates)
+    for (let i = gameState.pickups.length - 1; i >= 0; i--) {
+        const item = gameState.pickups[i];
+        const dist = Math.hypot(p.x - item.x, p.y - item.y);
+        if (dist < p.radius + item.radius) {
+            if (item.type === 'MEDKIT') {
+                gameState.hp = Math.min(gameState.maxHp, gameState.hp + 2);
+                gameState.score += 50;
+                spawnParticles(item.x, item.y, '#10b981', 14);
+                sfx.playPickup(false);
+            } else {
+                gameState.score += 250;
+                spawnParticles(item.x, item.y, '#f59e0b', 16);
+                sfx.playPickup(true);
+            }
+            gameState.pickups.splice(i, 1);
+            updateHUD();
+        }
+    }
+
+    // 4. Enemies AI (Patrol + Line-of-Sight Aggro)
+    for (let i = gameState.enemies.length - 1; i >= 0; i--) {
+        const e = gameState.enemies[i];
+        if (e.hitFlash > 0) e.hitFlash -= dt;
+        if (e.fireCooldown > 0) e.fireCooldown -= dt;
+        e.aiTimer -= dt;
+
+        const distToPlayer = Math.hypot(p.x - e.x, p.y - e.y);
+        const canSeePlayer = distToPlayer < 430 && hasLineOfSight(e.x, e.y, p.x, p.y);
+
+        if (canSeePlayer) {
+            // Rotate smoothly toward player and fire
+            const targetAngle = Math.atan2(p.y - e.y, p.x - e.x);
+            e.angle = targetAngle;
+
+            // Advance cautiously if far away
+            if (distToPlayer > 170) {
+                moveWithSlide(e, Math.cos(targetAngle) * (e.speed * 0.85) * dt, Math.sin(targetAngle) * (e.speed * 0.85) * dt);
+            }
+
+            if (e.fireCooldown <= 0) {
+                fireBullet(e.x, e.y, e.angle, true);
+                e.fireCooldown = Math.max(0.75, 1.35 - gameState.levelIndex * 0.2);
+            }
+        } else {
+            // Corridor patrol
+            const nextX = e.x + e.dx * e.speed * dt;
+            const nextY = e.y + e.dy * e.speed * dt;
+            if (hitsAnyWall(nextX, nextY, e.radius) || e.aiTimer <= 0) {
+                const dirs = [
+                    { dx: 1, dy: 0 },
+                    { dx: -1, dy: 0 },
+                    { dx: 0, dy: 1 },
+                    { dx: 0, dy: -1 }
+                ].filter(d => !hitsAnyWall(e.x + d.dx * 22, e.y + d.dy * 22, e.radius));
+
+                if (dirs.length > 0) {
+                    const chosen = dirs[Math.floor(Math.random() * dirs.length)];
+                    e.dx = chosen.dx;
+                    e.dy = chosen.dy;
+                    e.angle = Math.atan2(e.dy, e.dx);
+                } else {
+                    e.dx = -e.dx;
+                    e.dy = -e.dy;
+                }
+                e.aiTimer = 1.6 + Math.random() * 1.6;
+            } else {
+                e.x = nextX;
+                e.y = nextY;
+            }
+        }
+
+        // Direct contact damage
+        if (distToPlayer < p.radius + e.radius && p.invulnTimer <= 0) {
+            damagePlayer(1);
+        }
+    }
+
+    // 5. Bullets Update & Collision
+    for (let i = gameState.bullets.length - 1; i >= 0; i--) {
+        const b = gameState.bullets[i];
+        b.trail.push({ x: b.x, y: b.y });
+        if (b.trail.length > 5) b.trail.shift();
+
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+
+        // Wall collision
+        if (hitsAnyWall(b.x, b.y, b.radius)) {
+            spawnParticles(b.x, b.y, b.isEnemy ? '#ef4444' : '#38bdf8', 7, 0.7);
+            gameState.bullets.splice(i, 1);
+            continue;
+        }
+
+        if (!b.isEnemy) {
+            // Player bullet hitting enemies
+            let hitEnemy = false;
+            for (let j = gameState.enemies.length - 1; j >= 0; j--) {
+                const e = gameState.enemies[j];
+                if (Math.hypot(b.x - e.x, b.y - e.y) < b.radius + e.radius) {
+                    e.hp -= 1;
+                    e.hitFlash = 0.12;
+                    hitEnemy = true;
+                    spawnParticles(b.x, b.y, '#f59e0b', 10);
+
+                    if (e.hp <= 0) {
+                        spawnParticles(e.x, e.y, '#ef4444', 24, 1.3);
+                        sfx.playExplosion();
+                        gameState.screenShake = 6;
+                        gameState.enemies.splice(j, 1);
+                        gameState.score += 150;
+                        gameState.kills += 1;
+                    } else {
+                        sfx.playHit();
+                    }
+                    updateHUD();
+                    break;
+                }
+            }
+            if (hitEnemy) {
+                gameState.bullets.splice(i, 1);
+                continue;
+            }
+        } else {
+            // Enemy bullet hitting player
+            if (Math.hypot(b.x - p.x, b.y - p.y) < b.radius + p.radius) {
+                gameState.bullets.splice(i, 1);
+                if (p.invulnTimer <= 0) {
+                    damagePlayer(1);
+                }
+                continue;
+            }
+        }
+    }
+
+    // 6. Extraction Base Check (Unlocks when enemies === 0)
+    if (gameState.base && gameState.enemies.length === 0) {
+        if (circleRectOverlap(p.x, p.y, p.radius, gameState.base)) {
+            handleLevelComplete();
+        }
+    }
+}
+
+function damagePlayer(amount) {
+    gameState.hp = Math.max(0, gameState.hp - amount);
+    gameState.player.invulnTimer = 0.85;
+    gameState.screenShake = 10;
+    spawnParticles(gameState.player.x, gameState.player.y, '#ef4444', 18);
+    sfx.playHit();
+    updateHUD();
+
+    if (gameState.hp <= 0) {
+        gameState.status = 'END';
+        sfx.playGameOver();
+        showEndScreen(false);
+    }
+}
+
+function handleLevelComplete() {
+    gameState.score += 300;
+    updateHUD();
+    sfx.playVictory();
+
+    if (gameState.levelIndex + 1 < LEVELS.length) {
+        gameState.status = 'TRANSITION';
+        const overlay = document.getElementById('level-overlay');
+        document.getElementById('level-title').textContent = `SECTOR 0${gameState.levelIndex + 1} COMPLETE`;
+        overlay.classList.remove('hidden');
+
+        setTimeout(() => {
+            overlay.classList.add('hidden');
+            loadLevel(gameState.levelIndex + 1);
+            gameState.status = 'PLAYING';
+        }, 1800);
+    } else {
+        gameState.status = 'END';
+        showEndScreen(true);
+    }
+}
+
+// ==========================================
+// 8. RENDERING PIPELINE (Tactical Aesthetics)
+// ==========================================
+function render() {
+    ctx.save();
+
+    // Screen shake offset
+    if (gameState.screenShake > 0) {
+        const sx = (Math.random() - 0.5) * gameState.screenShake;
+        const sy = (Math.random() - 0.5) * gameState.screenShake;
+        ctx.translate(sx, sy);
+    }
+
+    // 1. Tactical Floor Background & Grid
+    ctx.fillStyle = '#0f1621';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.06)';
+    ctx.lineWidth = 1;
+    for (let c = 0; c <= COLS; c++) {
+        ctx.beginPath();
+        ctx.moveTo(c * TILE, 0);
+        ctx.lineTo(c * TILE, canvas.height);
+        ctx.stroke();
+    }
+    for (let r = 0; r <= ROWS; r++) {
+        ctx.beginPath();
+        ctx.moveTo(0, r * TILE);
+        ctx.lineTo(canvas.width, r * TILE);
+        ctx.stroke();
+    }
+
+    // 2. Extraction Base Zone
+    if (gameState.base) {
+        const b = gameState.base;
+        const unlocked = gameState.enemies.length === 0;
+        const pulse = 0.5 + 0.5 * Math.sin(gameState.time * 5);
+
+        ctx.fillStyle = unlocked
+            ? `rgba(16, 185, 129, ${0.18 + pulse * 0.18})`
+            : 'rgba(239, 68, 68, 0.10)';
+        ctx.strokeStyle = unlocked ? '#10b981' : '#ef4444';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(b.x, b.y, b.w, b.h, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        // Beacon label
+        ctx.fillStyle = unlocked ? '#6ee7b7' : '#fca5a5';
+        ctx.font = 'bold 11px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(unlocked ? 'EXTRACT' : 'LOCKED', b.cx, b.cy + 4);
+    }
+
+    // 3. Collectibles (Medkits & Supply Crates)
+    for (const item of gameState.pickups) {
+        const bob = Math.sin(gameState.time * 4 + item.x) * 2.5;
+        ctx.save();
+        ctx.translate(item.x, item.y + bob);
+
+        if (item.type === 'MEDKIT') {
+            ctx.shadowColor = '#10b981';
+            ctx.shadowBlur = 12;
+            ctx.fillStyle = '#064e3b';
+            ctx.strokeStyle = '#10b981';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(-12, -12, 24, 24, 5);
+            ctx.fill();
+            ctx.stroke();
+
+            // Glowing green cross
+            ctx.fillStyle = '#34d399';
+            ctx.fillRect(-3, -8, 6, 16);
+            ctx.fillRect(-8, -3, 16, 6);
+        } else {
+            ctx.shadowColor = '#f59e0b';
+            ctx.shadowBlur = 12;
+            ctx.fillStyle = '#451a03';
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(-13, -13, 26, 26, 4);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#fbbf24';
+            ctx.font = 'bold 12px "JetBrains Mono", monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText('+250', 0, 4);
+        }
+        ctx.restore();
+    }
+
+    // 4. Tactical Metallic Walls with Bevel & Drop Shadow
+    for (const w of gameState.walls) {
+        // Subtle shadow
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+        ctx.fillRect(w.x + 4, w.y + 5, w.w, w.h);
+
+        // Main concrete/metal block
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(w.x, w.y, w.w, w.h);
+
+        // Top-left highlight bevel
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(w.x + 1, w.y + 1, w.w - 2, w.h - 2);
+
+        // Inner tactical rivet/plate detail
+        ctx.fillStyle = '#172030';
+        ctx.fillRect(w.x + 8, w.y + 8, w.w - 16, w.h - 16);
+    }
+
+    // 5. Player Aiming Laser Sight
+    if (gameState.status === 'PLAYING') {
+        const p = gameState.player;
+        const laserLen = 220;
+        let endX = p.x + Math.cos(p.angle) * laserLen;
+        let endY = p.y + Math.sin(p.angle) * laserLen;
+
+        // Clip laser at walls
+        for (let step = 16; step <= laserLen; step += 8) {
+            const tx = p.x + Math.cos(p.angle) * step;
+            const ty = p.y + Math.sin(p.angle) * step;
+            if (hitsAnyWall(tx, ty, 2)) {
+                endX = tx;
+                endY = ty;
+                break;
+            }
+        }
+
+        const grad = ctx.createLinearGradient(p.x, p.y, endX, endY);
+        grad.addColorStop(0, 'rgba(56, 189, 248, 0.45)');
+        grad.addColorStop(1, 'rgba(56, 189, 248, 0.0)');
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(endX, endY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+    }
+
+    // 6. Enemies (Tactical Red Operatives)
+    for (const e of gameState.enemies) {
+        ctx.save();
+        ctx.translate(e.x, e.y);
+
+        // Health bar above enemy if damaged
+        if (e.hp < e.maxHp) {
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(-16, -26, 32, 5);
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(-15, -25, 30 * (e.hp / e.maxHp), 3);
+        }
+
+        ctx.rotate(e.angle);
+
+        // Gun barrel
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(6, -3, 18, 6);
+
+        // Operative body
+        ctx.shadowColor = 'rgba(239, 68, 68, 0.55)';
+        ctx.shadowBlur = 12;
+        ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : '#dc2626';
+        ctx.beginPath();
+        ctx.arc(0, 0, e.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Visor / helmet trim
+        ctx.fillStyle = '#450a0a';
+        ctx.beginPath();
+        ctx.arc(4, 0, 8, -Math.PI / 2, Math.PI / 2);
+        ctx.fill();
+
+        ctx.restore();
+    }
+
+    // 7. Player Operative
+    const p = gameState.player;
+    if (gameState.status !== 'END' || gameState.hp > 0) {
+        const blink = p.invulnTimer > 0 && Math.floor(gameState.time * 18) % 2 === 0;
+        if (!blink) {
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.angle);
+
+            // Tactical rifle barrel
+            ctx.fillStyle = '#cbd5e1';
+            ctx.fillRect(8, -3.5, 20, 7);
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillRect(14, -2, 8, 4);
+
+            // Operative body
+            ctx.shadowColor = 'rgba(56, 189, 248, 0.6)';
+            ctx.shadowBlur = 14;
+            ctx.fillStyle = '#0284c7';
+            ctx.beginPath();
+            ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Tactical visor
+            ctx.fillStyle = '#e0f2fe';
+            ctx.beginPath();
+            ctx.arc(5, 0, 8, -Math.PI / 2.4, Math.PI / 2.4);
+            ctx.fill();
+
+            ctx.restore();
+        }
+    }
+
+    // 8. Bullets & Trails
+    for (const b of gameState.bullets) {
+        // Trail
+        for (let i = 0; i < b.trail.length; i++) {
+            const alpha = (i + 1) / b.trail.length * 0.4;
+            ctx.fillStyle = b.isEnemy
+                ? `rgba(239, 68, 68, ${alpha})`
+                : `rgba(56, 189, 248, ${alpha})`;
+            ctx.beginPath();
+            ctx.arc(b.trail[i].x, b.trail[i].y, b.radius * 0.75, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Core bullet
+        ctx.fillStyle = b.isEnemy ? '#fca5a5' : '#fef08a';
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // 9. Muzzle Flashes
+    for (const mf of gameState.muzzleFlashes) {
+        ctx.save();
+        ctx.translate(mf.x, mf.y);
+        ctx.rotate(mf.angle);
+        ctx.fillStyle = mf.isEnemy ? 'rgba(239, 68, 68, 0.85)' : 'rgba(253, 224, 71, 0.9)';
+        ctx.beginPath();
+        ctx.arc(4, 0, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    // 10. Particles
+    for (const pt of gameState.particles) {
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+    }
+    ctx.globalAlpha = 1;
+
+    // 11. Custom Tactical Reticle at Mouse Cursor
+    if (gameState.status === 'PLAYING') {
+        const mx = gameState.mouse.x;
+        const my = gameState.mouse.y;
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(mx, my, 12, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(mx - 17, my); ctx.lineTo(mx - 7, my);
+        ctx.moveTo(mx + 7, my);  ctx.lineTo(mx + 17, my);
+        ctx.moveTo(mx, my - 17); ctx.lineTo(mx, my - 7);
+        ctx.moveTo(mx, my + 7);  ctx.lineTo(mx, my + 17);
+        ctx.stroke();
+    }
+
+    ctx.restore();
+}
+
+// ==========================================
+// 9. HUD & OVERLAY CONTROLS
+// ==========================================
+function updateHUD() {
+    document.getElementById('hud-level').textContent = `0${gameState.levelIndex + 1} / 0${LEVELS.length}`;
+    document.getElementById('hud-enemies').textContent = gameState.enemies.length;
+    document.getElementById('hud-score').textContent = String(gameState.score).padStart(4, '0');
+
+    // Update HP segments
+    const segments = document.querySelectorAll('#hp-bar .hp-seg');
+    segments.forEach((seg, idx) => {
+        seg.classList.remove('active', 'low');
+        if (idx < gameState.hp) {
+            seg.classList.add(gameState.hp <= 2 ? 'low' : 'active');
+        }
+    });
+
+    // Update Objective Banner
+    const banner = document.getElementById('objective-banner');
+    const objText = document.getElementById('objective-text');
+    if (gameState.enemies.length === 0) {
+        banner.classList.add('unlocked');
+        objText.textContent = 'SECTOR CLEAR: PROCEED TO GREEN EXTRACTION BASE';
+    } else {
+        banner.classList.remove('unlocked');
+        objText.textContent = `HOSTILES ACTIVE (${gameState.enemies.length}): ELIMINATE ALL TO UNLOCK BASE`;
+    }
+}
+
+function showEndScreen(victory) {
+    const endOverlay = document.getElementById('end-overlay');
+    const badge = document.getElementById('end-badge');
+    const title = document.getElementById('end-title');
+    const subtitle = document.getElementById('end-subtitle');
+
+    if (victory) {
+        badge.textContent = 'Mission Complete';
+        badge.style.color = '#10b981';
+        title.textContent = 'ALL SECTORS SECURED';
+        title.style.color = '#6ee7b7';
+        subtitle.textContent = 'Outstanding tactical execution. All hostile forces neutralized and extraction completed.';
+    } else {
+        badge.textContent = 'KIA // Operatives Down';
+        badge.style.color = '#ef4444';
+        title.textContent = 'MISSION FAILED';
+        title.style.color = '#fca5a5';
+        subtitle.textContent = 'Your armor was breached in combat. Regroup and redeploy to clear the maze.';
+    }
+
+    document.getElementById('final-score').textContent = gameState.score;
+    document.getElementById('final-kills').textContent = gameState.kills;
+    endOverlay.classList.remove('hidden');
+}
+
+function startNewGame() {
+    sfx.init();
+    gameState.score = 0;
+    gameState.kills = 0;
+    gameState.hp = gameState.maxHp;
+    loadLevel(0);
+    gameState.status = 'PLAYING';
+    document.getElementById('start-overlay').classList.add('hidden');
+    document.getElementById('end-overlay').classList.add('hidden');
+}
+
+// ==========================================
+// 10. EVENT LISTENERS & MAIN LOOP
+// ==========================================
+window.addEventListener('keydown', (e) => {
+    gameState.keys[e.key.toLowerCase()] = true;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
+        e.preventDefault();
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    gameState.keys[e.key.toLowerCase()] = false;
+});
+
+function updateMouseCoords(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    gameState.mouse.x = (clientX - rect.left) * scaleX;
+    gameState.mouse.y = (clientY - rect.top) * scaleY;
+}
+
+canvas.addEventListener('mousemove', (e) => {
+    updateMouseCoords(e.clientX, e.clientY);
+});
+
+canvas.addEventListener('mousedown', (e) => {
+    if (e.button === 0) {
+        sfx.init();
+        updateMouseCoords(e.clientX, e.clientY);
+        gameState.mouse.down = true;
+    }
+});
+
+window.addEventListener('mouseup', () => {
+    gameState.mouse.down = false;
+});
+
+// Touch support for mobile/tablet aiming & firing
+canvas.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    sfx.init();
+    const touch = e.touches[0];
+    updateMouseCoords(touch.clientX, touch.clientY);
+    gameState.mouse.down = true;
+}, { passive: false });
+
+canvas.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    const touch = e.touches[0];
+    updateMouseCoords(touch.clientX, touch.clientY);
+}, { passive: false });
+
+canvas.addEventListener('touchend', () => {
+    gameState.mouse.down = false;
+});
+
+// Mobile D-pad touch bindings
+document.querySelectorAll('.touch-btn').forEach(btn => {
+    const key = btn.getAttribute('data-key');
+    btn.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        gameState.keys[key] = true;
+    });
+    btn.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        gameState.keys[key] = false;
+    });
+});
+
+document.getElementById('start-btn').addEventListener('click', startNewGame);
+document.getElementById('restart-btn').addEventListener('click', startNewGame);
+
+document.getElementById('mute-btn').addEventListener('click', () => {
+    sfx.init();
+    const isMuted = sfx.toggleMute();
+    document.getElementById('mute-icon').textContent = isMuted ? '🔇' : '🔊';
+    document.getElementById('mute-label').textContent = isMuted ? 'MUTED' : 'SFX ON';
+});
+
+// Initialize initial preview map behind Start Screen
+loadLevel(0);
+
+let lastTime = performance.now();
+function gameLoop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    update(dt);
+    render();
+    requestAnimationFrame(gameLoop);
+}
+
+requestAnimationFrame(gameLoop);
+</script>
+</body>
+</html>
